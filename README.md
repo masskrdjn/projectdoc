@@ -79,6 +79,9 @@ documentaire à la demande, invoquer le skill `maintain-project-docs`.
 3. Un contrôle compare les fichiers au début et à la fin. Si le projet a changé
    sans changement documentaire, il demande une vérification supplémentaire.
 
+Si Codex reprend une tâche sans nouveau message, ProjectDoc utilise le dernier
+état enregistré pour ce projet dans la même session.
+
 Vous pouvez parler à Codex en français ou en anglais sans changer de réglage.
 Codex répond dans la langue de votre demande. Il conserve la langue des documents
 existants, sauf consigne contraire. Si le projet n'a pas de documentation, il

@@ -145,7 +145,12 @@ aucun service et n'appelle aucun modèle. Codex rédige à partir du projet rée
 L'état est isolé par projet, session et tâche dans `PLUGIN_DATA/turns/`, ou dans
 le dossier temporaire `codex-projectdoc/turns/` si `PLUGIN_DATA` manque. Il contient
 les noms de fichiers, leurs empreintes et l'heure de création, sans leur contenu.
-Ces états peuvent être supprimés après la fin des tâches concernées.
+Codex peut reprendre une tâche avec un nouvel identifiant sans relancer
+`UserPromptSubmit`. Si le tour n'a pas son propre état, `Stop` utilise le dernier
+point de reprise du même projet et de la même session. Chaque demande le crée
+avant les modifications. Chaque contrôle réussi l'actualise pour le tour suivant.
+Les modifications faites entre deux tours peuvent donc aussi être détectées.
+Conserver le fichier `resume-*.json` jusqu'à la fin de la session.
 
 ## Diagnostiquer les hooks
 
@@ -159,7 +164,8 @@ Dans un dépôt jetable, préparer un fichier `.txt` suivi par Git, puis demande
 Codex d'ajouter un espace en fin de ligne sans autre modification. Attendre
 `baseline saved` au début et `documentation review requested` à la fin, avec
 une seule reprise. Si seul `Stop` signale `no baseline`, vérifier la trace de
-début du même tour. Un champ manquant est nommé dans l'avertissement ; l'absence
+début de la dernière demande et la présence du point de reprise dans `turns/`.
+Un champ manquant est nommé dans l'avertissement ; l'absence
 de toute trace invite à vérifier l'approbation et le lancement de Python.
 
 ## Vérification d'une évolution
@@ -212,12 +218,12 @@ les règles d’[AGENTS.md](../AGENTS.md).
 
 Une fois les validations terminées et le commit de version publié sur `main`,
 créer un tag Git annoté `vX.Y.Z` sur ce commit, avec la version commune aux
-trois manifestes. Par exemple, pour publier la version `0.6.1`, remplacer
+trois manifestes. Par exemple, pour publier la version `0.6.2`, remplacer
 `COMMIT_DE_VERSION` par l’identifiant du commit publié.
 
 ```powershell
-git tag -a v0.6.1 COMMIT_DE_VERSION -m "ProjectDoc 0.6.1"
-git push origin v0.6.1
+git tag -a v0.6.2 COMMIT_DE_VERSION -m "ProjectDoc 0.6.2"
+git push origin v0.6.2
 ```
 
 Si une release GitHub est créée, sélectionner ce tag et reprendre les notes

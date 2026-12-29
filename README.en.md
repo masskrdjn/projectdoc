@@ -80,6 +80,9 @@ of your request, falling back to English when unclear. Plugin labels are in Engl
 3. If project files changed without a documentation update, ProjectDoc requests
    one more review before Codex finishes.
 
+If Codex resumes work without a new message, ProjectDoc uses the last recorded
+state for this project in the same session.
+
 An internal fix may leave the documentation accurate. In that case, Codex can
 briefly explain why no update is needed.
 

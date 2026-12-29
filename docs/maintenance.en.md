@@ -129,7 +129,13 @@ not verify that the edited pages cover every affected behavior.
 The hook does not edit source files, read conversations, call a model, or contact
 a service. It stores file names, fingerprints, and timestamps for each task in
 `PLUGIN_DATA/turns/`, or in `codex-projectdoc/turns/` under the temporary directory
-when `PLUGIN_DATA` is unavailable. Completed tasks' state can be removed.
+when `PLUGIN_DATA` is unavailable.
+
+Codex can resume work with a new turn ID without running `UserPromptSubmit`.
+If the turn has no state of its own, `Stop` uses the latest checkpoint for the
+same project and session. Each prompt creates it before edits. Each successful
+check updates it for the next turn. This can also detect edits made between
+turns. Keep the `resume-*.json` file until the session ends.
 
 ## Troubleshoot the hooks
 
@@ -141,8 +147,9 @@ paths, or file contents. Remove the variable and restart to turn them off.
 In a disposable Git repository, prepare a tracked `.txt` file, then ask Codex
 to add one trailing space without other edits. Look for `baseline saved` at the
 start and `documentation review requested` at the end, followed by one
-continuation. If `Stop` reports `no baseline`, check for the start trace in the
-same turn. Warnings name missing fields. If no trace appears at all, check
+continuation. If `Stop` reports `no baseline`, check for the last prompt's
+start trace and the checkpoint in `turns/`. Warnings name missing fields.
+If no trace appears at all, check
 hook approval and whether Codex can launch Python.
 
 ## Verify and release a change
@@ -192,12 +199,12 @@ Record the change in the [changelog](../CHANGELOG.md) as described in
 
 After validation passes and the version commit is published on `main`,
 create an annotated Git tag `vX.Y.Z` on that commit using the version shared
-by all three manifests. For example, when publishing version `0.6.1`, replace
+by all three manifests. For example, when publishing version `0.6.2`, replace
 `RELEASE_COMMIT` with the published commit ID.
 
 ```powershell
-git tag -a v0.6.1 RELEASE_COMMIT -m "ProjectDoc 0.6.1"
-git push origin v0.6.1
+git tag -a v0.6.2 RELEASE_COMMIT -m "ProjectDoc 0.6.2"
+git push origin v0.6.2
 ```
 
 If you create a GitHub release, select this tag and use the notes for that

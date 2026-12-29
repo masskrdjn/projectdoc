@@ -252,6 +252,35 @@ def handle_antigravity(event: dict) -> dict:
         return {}
 
 
+def resume_path(path: Path, root: Path, session: str) -> Path:
+    key = hashlib.sha256(json.dumps([str(root), session]).encode()).hexdigest()
+    return path.with_name(f"resume-{key}.json")
+
+
+def read_state(path: Path) -> dict:
+    if path.is_symlink() or not path.is_file():
+        raise CheckUnavailable("no baseline for this project, session and turn")
+    state = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(state, dict):
+        raise CheckUnavailable("invalid baseline")
+    return state
+
+
+def advance_checkpoint(resume: Path, path: Path, previous: dict | None, after: dict) -> None:
+    # A late Stop must not replace the checkpoint of a newer prompt.
+    try:
+        current = read_state(resume)
+    except (OSError, ValueError):
+        # The exact turn can still be checked without a usable checkpoint.
+        return
+    if previous is not None:
+        if current != previous:
+            return
+    elif current.get("owner") != path.stem:
+        return
+    save(resume, {"before": after, "owner": path.stem})
+
+
 def handle(event: dict, *, claude: bool = False, antigravity: bool = False) -> dict | None:
     if antigravity:
         return handle_antigravity(event)
@@ -266,23 +295,38 @@ def handle(event: dict, *, claude: bool = False, antigravity: bool = False) -> d
             raise CheckUnavailable("missing or invalid cwd")
         root, use_git = project_root(Path(cwd))
         path = state_path(event, root, claude=claude)
+        resume = None if claude else resume_path(path, root, event["session_id"])
         if name == "UserPromptSubmit":
-            if claude:
-                path.unlink(missing_ok=True)
+            # A failed capture must not leave the previous request eligible.
+            if resume:
+                resume.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
             before = snapshot(root, use_git)
-            save(path, {"before": before, "created": time.time(), "blocked": False})
+            state = {"before": before, "created": time.time(), "blocked": False}
+            save(path, state)
+            if resume:
+                save(resume, {"before": before, "owner": path.stem})
             return outcome(name, "baseline saved", context(CONTEXT))
-        if not path.is_file() or path.is_symlink():
-            raise CheckUnavailable("no baseline for this project, session and turn")
-        state = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(state, dict):
-            raise CheckUnavailable("invalid baseline")
+        # Codex may resume with a new turn ID and no UserPromptSubmit.
+        checkpoint = None
+        if resume and not path.exists() and not path.is_symlink():
+            checkpoint = read_state(resume)
+            state = {"before": checkpoint["before"], "created": time.time(), "blocked": False}
+        else:
+            state = read_state(path)
         if state.get("blocked"):
             return outcome(name, "review already requested")
         after = snapshot(root, use_git)
         before = state["before"]
+        if not isinstance(before, dict) or not all(isinstance(before.get(k), dict) for k in ("code", "docs")):
+            raise CheckUnavailable("invalid baseline")
         if claude:
             path.unlink()
+        elif resume:
+            if checkpoint is not None:
+                # Pin the original comparison for repeated Stop events.
+                save(path, state)
+            advance_checkpoint(resume, path, checkpoint, after)
         if before["code"] == after["code"]:
             return outcome(name, "no project file changes")
         if after["readable_docs"] and before["docs"] != after["docs"]:

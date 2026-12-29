@@ -1,5 +1,11 @@
 # Changements
 
+## 0.6.2 — 29 décembre 2026
+
+- Lorsque Codex reprend une tâche sans nouveau message et change d'identifiant
+  de tour, ProjectDoc poursuit le contrôle à partir du dernier état enregistré
+  pour le même projet et la même session.
+
 ## 0.6.1 — 21 novembre 2026
 
 - Les guides de maintenance décrivent la convention de tags Git annotés

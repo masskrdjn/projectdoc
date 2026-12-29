@@ -162,6 +162,55 @@ class DocumentationTests(unittest.TestCase):
         self.write("another.py", "another")
         self.assert_blocked()
 
+    def test_resume_after_interruption_checks_changes_and_blocks_only_once(self):
+        self.start()
+        self.write("main.py", "before interruption")
+        self.event["turn_id"] = "resume"
+        self.assert_blocked()
+        self.assertIsNone(self.call("Stop"))
+        self.event["turn_id"] = "resume-again"
+        self.assertIsNone(self.call("Stop"))
+        self.write("main.py", "new work")
+        self.assert_blocked()
+
+    def test_resume_uses_last_stop_including_documentation_changes(self):
+        self.start()
+        self.write("main.py", "first")
+        self.write("README.md", "first")
+        self.assertIsNone(self.call("Stop"))
+        self.event["turn_id"] = "resume"
+        self.write("main.py", "second")
+        self.assert_blocked()
+
+    def test_resume_with_updated_docs_needs_no_review(self):
+        self.start()
+        self.write("main.py", "first")
+        self.write("README.md", "usage")
+        self.assertIsNone(self.call("Stop", turn_id="resume"))
+
+    def test_resume_is_scoped_to_session_and_project(self):
+        self.start()
+        self.assertIn("no baseline", self.call("Stop", session_id="other")["systemMessage"])
+        other = self.temp / "other"
+        other.mkdir()
+        with patch.object(hook, "project_root", return_value=(other, False)):
+            self.assertIn("no baseline", self.call("Stop", cwd=str(other))["systemMessage"])
+
+    def test_late_stop_cannot_advance_new_prompt_checkpoint(self):
+        self.start()
+        self.write("main.py", "first")
+        self.call("UserPromptSubmit", turn_id="second")
+        self.write("main.py", "second")
+        self.assert_blocked()
+        self.assertEqual(self.call("Stop", turn_id="resume")["decision"], "block")
+
+    def test_failed_new_prompt_invalidates_resume(self):
+        self.start()
+        self.write("main.py", "first")
+        with patch.object(hook, "MAX_FILES", 0):
+            self.call("UserPromptSubmit", turn_id="second")
+        self.assertIn("no baseline", self.call("Stop", turn_id="resume")["systemMessage"])
+
     def test_missing_baseline_warns_without_blocking(self):
         result = self.call("Stop")
         self.assertIn("no baseline", result["systemMessage"])
